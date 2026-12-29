@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saha Servis & Araç Stok Takip (Supabase)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a73e8;
+      --primary-hover: #1557b0;
+      --danger: #d93025;
+      --danger-bg: #fce8e6;
+      --success: #188038;
+      --success-bg: #e6f4ea;
+      --warn: #b06000;
+      --warn-bg: #fef7e0;
+      --text: #202124;
+      --muted: #5f6368;
+      --border: #dadce0;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 1140px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .storage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid rgba(24, 128, 56, 0.2);
+    }
+    .storage-pill.warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: rgba(176, 96, 0, 0.25);
+    }
+    .storage-pill.error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: rgba(217, 48, 37, 0.25);
+    }
+    .storage-pill.sync {
+      background: #e8f0fe;
+      color: var(--primary);
+      border-color: rgba(26, 115, 232, 0.25);
+    }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .search-hero {
+      background: var(--card);
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(26, 115, 232, 0.08);
+    }
+    .search-hero input {
+      border: none;
+      outline: none;
+      font-size: 1.05rem;
+      padding: 4px;
+      flex: 1;
+      background: transparent;
+    }
+    .search-count {
+      font-size: 0.82rem;
+      color: var(--muted);
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-card .label { font-size: 0.82rem; color: var(--muted); }
+    .stat-card .value { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .stat-card.alert .value { color: var(--danger); }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-header h2 { margin: 0; font-size: 1.05rem; }
+
+    .cat-manager {
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .cat-manager.open { display: block; }
+    .cat-add-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .cat-add-row input { flex: 1; min-width: 220px; }
+    .cat-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.85rem;
+    }
+    .cat-chip button {
+      padding: 2px 6px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 2fr 1.2fr 0.7fr 0.7fr 1.2fr;
+      gap: 10px;
+      align-items: end;
+    }
+    .part-input-wrap { display: flex; gap: 6px; align-items: stretch; }
+    .part-input-wrap input { flex: 1; min-width: 0; }
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-top: 10px;
+    }
+    @media (max-width: 900px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+
+    button {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f1f3f4; }
+    .btn-sm { padding: 4px 8px; font-size: 0.82rem; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .toolbar select { width: auto; min-width: 180px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.9rem;
+      vertical-align: middle;
+    }
+    th { background: #f8f9fa; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    tr.row-low { background: #fff8f8; }
+    tr.highlight-match { outline: 2px solid var(--primary); background: #eef4ff; }
+
+    .part-no {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      background: #f1f3f4;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .note-text { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #e8f0fe;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .badge.low { background: var(--danger-bg); color: var(--danger); }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+
+    .qty-controls { display: flex; align-items: center; gap: 5px; }
+    .qty-val { min-width: 22px; text-align: center; font-weight: 700; }
+    .empty { text-align: center; color: var(--muted); padding: 24px; }
+
+    .scanner-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+    .scanner-modal.open { display: flex; }
+    .scanner-box {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 520px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .scanner-video-wrap {
+      position: relative;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      margin: 10px 0;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .scan-guide {
+      position: absolute;
+      inset: 18%;
+      border: 2px solid #4dabf7;
+      border-radius: 8px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .scanner-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .scanner-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    .scanner-status { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" defer></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title-row">
+          <h1>🚗 Saha Servis & Araç Stok Takip</h1>
+          <span class="storage-pill" id="storageStatus">Kayıt: Kontrol ediliyor...</span>
+          <span class="storage-pill warn" id="syncStatus" title="Supabase senkronizasyon durumu">Bulut: Bağlı Değil</span>
+        </div>
+        <p>Berat ÖZALAGÖZ — Renault Megane Sedan Envanteri</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn-outline" onclick="configureCloudSync()">☁️ Bulut Ayarı</button>
+        <button class="btn-outline" onclick="manualSync()">🔄 Senkronize Et</button>
+        <button class="btn-outline" onclick="pushAllToCloud()" title="Mevcut tüm listeyi tek seferde Supabase'e yükler">⬆️ Tümünü Buluta Gönder</button>
+        <button class="btn-outline" onclick="toggleCatManager()">🏷️ Kategorileri Düzenle</button>
+        <button class="btn-outline" onclick="exportCSV()">📥 Excel (CSV)</button>
+        <button class="btn-outline" onclick="exportJSON()">💾 Yedek Al (JSON)</button>
+        <button class="btn-outline" onclick="document.getElementById('importFile').click()">📂 Yedek Yükle</button>
+        <button class="btn-primary" onclick="exportUpdatedHTML()" title="Tüm değişiklikleri dosyanın içine gömerek yeni HTML olarak indirir">📄 Güncel HTML İndir</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+      </div>
+    </header>
+
+    <div class="cat-manager" id="catManager">
+      <div class="panel-header">
+        <h2>🏷️ Kategori Yönetimi</h2>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-outline btn-sm" onclick="resetCategoriesToDefault()">Varsayılanlara Sıfırla</button>
+          <button type="button" class="btn-outline btn-sm" onclick="toggleCatManager()">Kapat</button>
+        </div>
+      </div>
+      <div class="cat-add-row">
+        <input type="text" id="newCatInput" placeholder="Yeni kategori adı (Örn: Abbott, Sensör / Motor)..." />
+        <button type="button" class="btn-primary" onclick="addCategory()">+ Kategori Ekle</button>
+      </div>
+      <div class="cat-list" id="catList"></div>
+    </div>
+
+    <div class="search-hero">
+      <span style="font-size:1.2rem;">🔍</span>
+      <input
+        type="text"
+        id="search"
+        placeholder="Parça no, malzeme adı, hastane/not veya 0 / çıkma / yenilenmiş ara..."
+        oninput="render()"
+        autofocus
+      />
+      <span class="search-count" id="searchCount"></span>
+      <button class="btn-outline btn-sm" id="clearSearchBtn" style="display:none;" onclick="clearSearch()">✕ Temizle</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="label">Toplam Kalem</div>
+        <div class="value" id="statTypes">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Toplam Adet</div>
+        <div class="value" id="statTotal">0</div>
+      </div>
+      <div class="stat-card alert">
+        <div class="label">Kritik Stok</div>
+        <div class="value" id="statLow">0</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <form id="itemForm" onsubmit="saveItem(event)">
+        <input type="hidden" id="editId" value="" />
+        <div class="form-grid">
+          <div>
+            <label>Parça No (P/N)</label>
+            <div class="part-input-wrap">
+              <input type="text" id="partNo" placeholder="Örn: 7-77650-06" />
+              <button type="button" class="btn-outline btn-sm" title="Karekod / Barkod Okut" onclick="openScanner()">📷 Tara</button>
+            </div>
+          </div>
+          <div>
+            <label>Malzeme / Parça Adı *</label>
+            <input type="text" id="name" placeholder="Örn: Syringe Assy (RoHS)" required />
+          </div>
+          <div>
+            <label>Kategori</label>
+            <select id="category"></select>
+          </div>
+          <div>
+            <label>Adet</label>
+            <input type="number" id="qty" min="0" value="1" required />
+          </div>
+          <div>
+            <label>Kritik Sınır</label>
+            <input type="number" id="minQty" min="0" value="1" required />
+          </div>
+          <div>
+            <label>Durum / Kaynak</label>
+            <select id="condition">
+              <option value="0">0 (Sıfır)</option>
+              <option value="Çıkma Parça">Çıkma Parça</option>
+              <option value="Yenilenmiş">Yenilenmiş</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label>Hastane / Kullanım Notu</label>
+            <input type="text" id="note" placeholder="Örn: Medicana Alinity i için ayrıldı / PM kiti" />
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="submit" class="btn-primary" id="submitBtn">+ Ekle</button>
+            <button type="button" class="btn-outline" id="cancelEditBtn" style="display:none;" onclick="resetForm()">İptal</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar">
+        <select id="filterCat" onchange="render()"></select>
+        <select id="filterCond" onchange="render()">
+          <option value="ALL">Tüm Durum/Kaynaklar</option>
+          <option value="0">0 (Sıfır)</option>
+          <option value="Çıkma Parça">Çıkma Parça</option>
+          <option value="Yenilenmiş">Yenilenmiş</option>
+        </select>
+        <select id="filterStatus" onchange="render()">
+          <option value="ALL">Tüm Stok Durumları</option>
+          <option value="LOW">Sadece Kritik Stok</option>
+        </select>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Parça No</th>
+              <th>Malzeme & Not</th>
+              <th>Kategori / Kaynak</th>
+              <th>Adet</th>
+              <th>Stok Durumu</th>
+              <th style="text-align:right;">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="emptyMsg" class="empty" style="display:none;">Aramanızla eşleşen kayıt bulunamadı.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scanner-modal" id="scannerModal">
+    <div class="scanner-box">
+      <div class="panel-header" style="margin-bottom:4px;">
+        <h2>📷 Barkod / Karekod Okuyucu</h2>
+        <button type="button" class="btn-outline btn-sm" onclick="closeScanner()">Kapat</button>
+      </div>
+      <div class="scanner-video-wrap">
+        <video id="scannerVideo" playsinline muted></video>
+        <div class="scan-guide"></div>
+      </div>
+      <div class="scanner-options">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="scanAutoIncrement" style="width:auto;" checked />
+          <span>Stokta varsa adedini otomatik +1 artır</span>
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="scanSearchMode" style="width:auto;" />
+          <span>Arama kutusunda filtrele</span>
+        </label>
+      </div>
+      <div class="scanner-actions">
+        <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('barcodePhotoInput').click()">🖼️ Fotoğraftan Oku</button>
+        <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" style="display:none" onchange="scanFromFile(event)" />
+      </div>
+      <div class="scanner-status" id="scannerStatus">Kamera başlatılıyor...</div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'saha_arac_stok_v8';
+    const PREV_KEYS = ['saha_arac_stok_v6', 'saha_arac_stok_v5', 'saha_arac_stok_v4', 'saha_arac_stok_v3'];
+    const SUPA_CFG_KEY = 'saha_arac_stok_supa_cfg_v1';
+
+    const DEFAULT_CATEGORIES = [
+      'Abbott',
+      'BD / Phoenix',
+      'El Aletleri',
+      'Araç Bakım / Sıvı',
+      'Acil Durum',
+      'Temizlik / Sarf'
+    ];
+
+    const VALID_CONDITIONS = ['0', 'Çıkma Parça', 'Yenilenmiş'];
+
+    const DEFAULT_ITEMS = [
+      { "id": 1, "partNo": "7-77650-06", "name": "Syringe Assy (RoHS)", "category": "Abbott", "qty": 1, "minQty": 1, "condition": "0", "note": "Alinity i / ci yedek" },
+      { "id": 2, "partNo": "7-64293-01", "name": "Yedek Parça / Sarf Kiti", "category": "Abbott", "qty": 1, "minQty": 1, "condition": "Yenilenmiş", "note": "Acil çağrı stoku" },
+      { "id": 3, "partNo": "", "name": "İlk Yardım Çantası", "category": "Acil Durum", "qty": 1, "minQty": 1, "condition": "0", "note": "Araç içi standart" },
+      { "id": 4, "partNo": "", "name": "Antifrizli Cam Suyu (1L)", "category": "Araç Bakım / Sıvı", "qty": 1, "minQty": 2, "condition": "Çıkma Parça", "note": "Kışlık" }
+    ];
+
+    let memoryStateBackup = null;
+    let lastSaveAlertAt = 0;
+
+    let supaConfig = (() => {
+      try { return JSON.parse(localStorage.getItem(SUPA_CFG_KEY) || '{}'); }
+      catch (_) { return {}; }
+    })();
+    let supaClient = null;
+
+    function updateStorageBadge(mode, detail) {
+      const el = document.getElementById('storageStatus');
+      if (!el) return;
+      el.classList.remove('warn', 'error');
+      if (mode === 'local') {
+        el.textContent = 'Kayıt: LocalStorage Aktif';
+        el.title = detail || STORAGE_KEY;
+      } else if (mode === 'session') {
+        el.classList.add('warn');
+        el.textContent = 'Kayıt: Oturum Yedeği';
+        el.title = detail || 'localStorage erişilemedi; sessionStorage kullanılıyor.';
+      } else {
+        el.classList.add('error');
+        el.textContent = 'Kayıt: Yalnızca Bellek';
+        el.title = detail || 'Tarayıcı depolamasına yazılamadı.';
+      }
+    }
+
+    function updateSyncBadge(text, mode = 'sync') {
+      const el = document.getElementById('syncStatus');
+      if (!el) return;
+      el.classList.remove('warn', 'error', 'sync');
+      el.classList.add(mode);
+      el.textContent = text;
+    }
+
+    function initSupabase() {
+      if (supaConfig.url && supaConfig.key && window.supabase) {
+        supaClient = window.supabase.createClient(supaConfig.url, supaConfig.key);
+        updateSyncBadge('Bulut: Bağlandı', 'sync');
+        return true;
+      }
+      supaClient = null;
+      updateSyncBadge('Bulut: Bağlı Değil', 'warn');
+      return false;
+    }
+
+    function configureCloudSync() {
+      const url = prompt('Supabase Project URL (https://xxxx.supabase.co):', supaConfig.url || '');
+      if (url === null) return;
+      const key = prompt('Supabase anon public key:', supaConfig.key || '');
+      if (key === null) return;
+      supaConfig = { url: url.trim(), key: key.trim() };
+      try { localStorage.setItem(SUPA_CFG_KEY, JSON.stringify(supaConfig)); } catch (_) {}
+      if (initSupabase()) {
+        pullFromCloud();
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!supaClient) return;
+      try {
+        updateSyncBadge('Bulut: Çekiliyor...', 'sync');
+        const [itemsRes, catsRes] = await Promise.all([
+          supaClient.from('stok_items').select('*').order('id', { ascending: false }),
+          supaClient.from('stok_categories').select('name')
+        ]);
+
+        if (itemsRes.error) throw itemsRes.error;
+        if (catsRes.error) throw catsRes.error;
+
+        if (Array.isArray(itemsRes.data) && itemsRes.data.length > 0) {
+          state.items = itemsRes.data.map(r => ({
+            id: Number(r.id),
+            partNo: r.part_no || '',
+            name: r.name || '',
+            category: normalizeCategoryName(r.category),
+            qty: Number(r.qty) || 0,
+            minQty: Number(r.min_qty) || 0,
+            condition: normalizeCondition({ condition: r.condition }),
+            note: r.note || '',
+            updatedAt: r.updated_at || new Date().toISOString()
+          }));
+        }
+
+        if (Array.isArray(catsRes.data) && catsRes.data.length > 0) {
+          state.categories = [...new Set(catsRes.data.map(c => normalizeCategoryName(c.name)))];
+        }
+
+        save({ notifyOnError: false });
+        renderCategories();
+        render();
+        updateSyncBadge('Bulut: Senkronize', 'sync');
+      } catch (err) {
+        console.error('Supabase çekme hatası:', err);
+        updateSyncBadge('Bulut: Bağlantı Hatası', 'error');
+      }
+    }
+
+    async function pushItemUpsert(item) {
+      if (!supaClient) return;
+      try {
+        const { error } = await supaClient.from('stok_items').upsert({
+          id: Number(item.id),
+          part_no: item.partNo || '',
+          name: item.name || '',
+          category: item.category || 'Abbott',
+          qty: Number(item.qty) || 0,
+          min_qty: Number(item.minQty) || 0,
+          condition: item.condition || '0',
+          note: item.note || '',
+          updated_at: item.updatedAt || new Date().toISOString()
+        });
+        if (error) throw error;
+        updateSyncBadge('Bulut: Senkronize', 'sync');
+      } catch (err) {
+        console.error('Upsert hatası:', err);
+        updateSyncBadge('Bulut: Yazma Hatası', 'error');
+      }
+    }
+
+    async function pushItemDelete(id) {
+      if (!supaClient) return;
+      try {
+        const { error } = await supaClient.from('stok_items').delete().eq('id', Number(id));
+        if (error) throw error;
+        updateSyncBadge('Bulut: Senkronize', 'sync');
+      } catch (err) {
+        console.error('Silme hatası:', err);
+        updateSyncBadge('Bulut: Silme Hatası', 'error');
+      }
+    }
+
+    async function pushCategoriesToCloud() {
+      if (!supaClient) return;
+      try {
+        const catRows = state.categories.map(name => ({ name }));
+        if (catRows.length) {
+          const { error } = await supaClient.from('stok_categories').upsert(catRows);
+          if (error) throw error;
+        }
+      } catch (err) {
+        console.error('Kategori aktarım hatası:', err);
+      }
+    }
+
+    async function pushAllToCloud() {
+      if (!supaClient) {
+        configureCloudSync();
+        return;
+      }
+      try {
+        updateSyncBadge('Bulut: Toplu Gönderiliyor...', 'sync');
+        await pushCategoriesToCloud();
+        const itemRows = state.items.map(item => ({
+          id: Number(item.id),
+          part_no: item.partNo || '',
+          name: item.name || '',
+          category: item.category || 'Abbott',
+          qty: Number(item.qty) || 0,
+          min_qty: Number(item.minQty) || 0,
+          condition: item.condition || '0',
+          note: item.note || '',
+          updated_at: item.updatedAt || new Date().toISOString()
+        }));
+        if (itemRows.length) {
+          const { error } = await supaClient.from('stok_items').upsert(itemRows);
+          if (error) throw error;
+        }
+        updateSyncBadge('Bulut: Senkronize', 'sync');
+        alert(`${itemRows.length} kayıt Supabase'e gönderildi.`);
+      } catch (err) {
+        console.error('Toplu aktarım hatası:', err);
+        updateSyncBadge('Bulut: Hata', 'error');
+      }
+    }
+
+    async function manualSync() {
+      if (!supaClient) {
+        configureCloudSync();
+        return;
+      }
+      await pullFromCloud();
+    }
+
+    function normalizeCategoryName(cat) {
+      if (!cat) return 'Abbott';
+      return cat === 'Abbott / Alinity' ? 'Abbott' : cat;
+    }
+
+    function normalizeCondition(item) {
+      const raw = item.condition ?? item.location ?? '0';
+      if (VALID_CONDITIONS.includes(raw)) return raw;
+      const lower = String(raw).toLowerCase();
+      if (lower.includes('çıkma')) return 'Çıkma Parça';
+      if (lower.includes('yenilen')) return 'Yenilenmiş';
+      return '0';
+    }
+
+    function safeReadStorage(storage, key) {
+      try {
+        return storage.getItem(key);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function parseStatePayload(raw) {
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const mapItem = i => ({
+        ...i,
+        category: normalizeCategoryName(i.category),
+        condition: normalizeCondition(i)
+      });
+      if (Array.isArray(parsed)) {
+        const items = parsed.map(mapItem);
+        const cats = [...new Set([...DEFAULT_CATEGORIES, ...items.map(i => i.category)])];
+        return { categories: cats, items };
+      }
+      if (parsed && Array.isArray(parsed.items)) {
+        const items = parsed.items.map(mapItem);
+        const cats = Array.isArray(parsed.categories) && parsed.categories.length
+          ? [...new Set(parsed.categories.map(normalizeCategoryName))]
+          : [...new Set([...DEFAULT_CATEGORIES, ...items.map(i => i.category)])];
+        return { categories: cats, items };
+      }
+      return null;
+    }
+
+    function loadState() {
+      try {
+        const raw = safeReadStorage(window.localStorage, STORAGE_KEY);
+        const fromLocal = parseStatePayload(raw);
+        if (fromLocal) {
+          memoryStateBackup = JSON.parse(JSON.stringify(fromLocal));
+          updateStorageBadge('local', `${STORAGE_KEY} okundu`);
+          return fromLocal;
+        }
+
+        for (const key of PREV_KEYS) {
+          const oldRaw = safeReadStorage(window.localStorage, key);
+          const fromOld = parseStatePayload(oldRaw);
+          if (fromOld) {
+            memoryStateBackup = JSON.parse(JSON.stringify(fromOld));
+            updateStorageBadge('local', `${key} üzerinden aktarıldı`);
+            return fromOld;
+          }
+        }
+
+        const sessionRaw = safeReadStorage(window.sessionStorage, STORAGE_KEY);
+        const fromSession = parseStatePayload(sessionRaw);
+        if (fromSession) {
+          memoryStateBackup = JSON.parse(JSON.stringify(fromSession));
+          updateStorageBadge('session', 'sessionStorage üzerinden yüklendi');
+          return fromSession;
+        }
+      } catch (_) {}
+
+      const fallback = { categories: [...DEFAULT_CATEGORIES], items: [...DEFAULT_ITEMS] };
+      memoryStateBackup = JSON.parse(JSON.stringify(fallback));
+      updateStorageBadge('memory', 'Varsayılan katalog yüklendi');
+      return fallback;
+    }
+
+    let state = loadState();
+    let highlightedId = null;
+
+    let scanStream = null;
+    let scanRafId = null;
+    let scanActive = false;
+    let zxingReader = null;
+
+    function save({ notifyOnError = true } = {}) {
+      const payload = JSON.stringify(state);
+      memoryStateBackup = JSON.parse(payload);
+
+      try {
+        window.localStorage.setItem(STORAGE_KEY, payload);
+        updateStorageBadge('local', `${STORAGE_KEY} kaydedildi`);
+        return true;
+      } catch (localErr) {
+        console.error('localStorage kayıt hatası:', localErr);
+        try {
+          window.sessionStorage.setItem(STORAGE_KEY, payload);
+          updateStorageBadge('session', localErr.message || 'localStorage engelli');
+        } catch (sessionErr) {
+          console.error('sessionStorage kayıt hatası:', sessionErr);
+          updateStorageBadge('memory', localErr.message || 'Depolama engelli');
+        }
+
+        const now = Date.now();
+        if (notifyOnError && now - lastSaveAlertAt > 4000) {
+          lastSaveAlertAt = now;
+          alert('Tarayıcı kalıcı depolamasına (localStorage) yazılamadı. Veri kaybı yaşamamak için "📄 Güncel HTML İndir" veya "💾 Yedek Al (JSON)" butonunu kullanın.');
+        }
+        return false;
+      }
+    }
+
+    save({ notifyOnError: false });
+
+    function toggleCatManager() {
+      document.getElementById('catManager').classList.toggle('open');
+      renderCategories();
+    }
+
+    function resetCategoriesToDefault() {
+      if (!confirm('Kategori listesi varsayılanlara (Abbott, BD / Phoenix vb.) sıfırlansın mı?')) return;
+      const itemCats = state.items.map(i => normalizeCategoryName(i.category)).filter(Boolean);
+      state.categories = [...new Set([...DEFAULT_CATEGORIES, ...itemCats])];
+      save();
+      pushCategoriesToCloud();
+      renderCategories();
+      render();
+    }
+
+    function renderCategories() {
+      if (!Array.isArray(state.categories) || !state.categories.length) {
+        state.categories = [...DEFAULT_CATEGORIES];
+      }
+
+      const formSel = document.getElementById('category');
+      const filterSel = document.getElementById('filterCat');
+      const prevFormVal = formSel.value;
+      const prevFilterVal = filterSel.value;
+
+      formSel.innerHTML = state.categories
+        .map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`)
+        .join('');
+      formSel.value = state.categories.includes(prevFormVal) ? prevFormVal : state.categories[0];
+
+      filterSel.innerHTML =
+        '<option value="ALL">Tüm Kategoriler</option>' +
+        state.categories.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+      filterSel.value = (prevFilterVal === 'ALL' || state.categories.includes(prevFilterVal)) ? prevFilterVal : 'ALL';
+
+      const list = document.getElementById('catList');
+      list.innerHTML = state.categories
+        .map(c => {
+          const count = state.items.filter(i => i.category === c).length;
+          return `
+            <span class="cat-chip">
+              <strong>${escapeHtml(c)}</strong>
+              <span class="note-text" style="margin:0;">(${count})</span>
+              <button type="button" class="btn-outline" onclick="renameCategory('${escapeJs(c)}')">Adlandır</button>
+              <button type="button" class="btn-danger" onclick="deleteCategory('${escapeJs(c)}')">Sil</button>
+            </span>
+          `;
+        })
+        .join('');
+    }
+
+    function addCategory() {
+      const input = document.getElementById('newCatInput');
+      const name = input.value.trim();
+      if (!name) return;
+      if (state.categories.some(c => c.toLowerCase() === name.toLowerCase())) {
+        alert('Bu kategori zaten mevcut.');
+        return;
+      }
+      state.categories.push(name);
+      save();
+      pushCategoriesToCloud();
+      input.value = '';
+      renderCategories();
+      render();
+    }
+
+    function renameCategory(oldName) {
+      const nextName = prompt('Yeni kategori adı:', oldName);
+      if (!nextName) return;
+      const trimmed = nextName.trim();
+      if (!trimmed || trimmed === oldName) return;
+      if (state.categories.some(c => c !== oldName && c.toLowerCase() === trimmed.toLowerCase())) {
+        alert('Bu isimde başka bir kategori var.');
+        return;
+      }
+      state.categories = state.categories.map(c => (c === oldName ? trimmed : c));
+      state.items.forEach(i => {
+        if (i.category === oldName) {
+          i.category = trimmed;
+          i.updatedAt = new Date().toISOString();
+          pushItemUpsert(i);
+        }
+      });
+      save();
+      pushCategoriesToCloud();
+      renderCategories();
+      render();
+    }
+
+    function deleteCategory(name) {
+      const inUse = state.items.filter(i => i.category === name).length;
+      if (inUse > 0) {
+        alert(`"${name}" kategorisinde ${inUse} kayıt bulunuyor. Önce bu kayıtların kategorisini değiştirin.`);
+        return;
+      }
+      if (state.categories.length <= 1) {
+        alert('En az bir kategori kalmalıdır.');
+        return;
+      }
+      if (!confirm(`"${name}" kategorisini silmek istediğinize emin misiniz?`)) return;
+      state.categories = state.categories.filter(c => c !== name);
+      save();
+      pushCategoriesToCloud();
+      renderCategories();
+      render();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+    function escapeJs(str) { return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+    function clearSearch() {
+      document.getElementById('search').value = '';
+      highlightedId = null;
+      document.getElementById('search').focus();
+      render();
+    }
+
+    function saveItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const record = {
+        id: editId ? Number(editId) : Date.now(),
+        partNo: document.getElementById('partNo').value.trim(),
+        name: document.getElementById('name').value.trim(),
+        category: document.getElementById('category').value,
+        qty: parseInt(document.getElementById('qty').value, 10) || 0,
+        minQty: parseInt(document.getElementById('minQty').value, 10) || 0,
+        condition: document.getElementById('condition').value,
+        note: document.getElementById('note').value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (!record.name) return;
+      if (editId) {
+        const idx = state.items.findIndex(i => i.id === Number(editId));
+        if (idx !== -1) state.items[idx] = record;
+      } else {
+        state.items.unshift(record);
+      }
+
+      save();
+      pushItemUpsert(record);
+      resetForm();
+      renderCategories();
+      render();
+    }
+
+    function editItem(id) {
+      const i = state.items.find(x => x.id === id);
+      if (!i) return;
+      const catName = normalizeCategoryName(i.category);
+      if (catName && !state.categories.includes(catName)) {
+        state.categories.push(catName);
+        renderCategories();
+      }
+      document.getElementById('editId').value = i.id;
+      document.getElementById('partNo').value = i.partNo || '';
+      document.getElementById('name').value = i.name;
+      document.getElementById('category').value = catName;
+      document.getElementById('qty').value = i.qty;
+      document.getElementById('minQty').value = i.minQty;
+      document.getElementById('condition').value = normalizeCondition(i);
+      document.getElementById('note').value = i.note || '';
+      document.getElementById('submitBtn').textContent = 'Güncelle';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      document.getElementById('itemForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('qty').value = 1;
+      document.getElementById('minQty').value = 1;
+      document.getElementById('condition').value = '0';
+      document.getElementById('submitBtn').textContent = '+ Ekle';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    function changeQty(id, delta) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.qty = Math.max(0, item.qty + delta);
+      item.updatedAt = new Date().toISOString();
+      save();
+      pushItemUpsert(item);
+      render();
+    }
+
+    function deleteItem(id) {
+      if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+      state.items = state.items.filter(i => i.id !== id);
+      save();
+      pushItemDelete(id);
+      renderCategories();
+      render();
+    }
+
+    function formatConditionLabel(cond) {
+      return cond === '0' ? '0 (Sıfır)' : cond;
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const cat = document.getElementById('filterCat').value;
+      const condFilter = document.getElementById('filterCond').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+
+      document.getElementById('clearSearchBtn').style.display = q ? 'inline-block' : 'none';
+
+      const filtered = state.items.filter(i => {
+        const cond = normalizeCondition(i);
+        const isLow = i.qty < i.minQty;
+        const matchCat = cat === 'ALL' || i.category === cat;
+        const matchCond = condFilter === 'ALL' || cond === condFilter;
+        const matchStatus = statusFilter === 'ALL' || (statusFilter === 'LOW' && isLow);
+        const haystack = [i.partNo, i.name, i.note, cond, formatConditionLabel(cond), i.category].join(' ').toLowerCase();
+        return matchCat && matchCond && matchStatus && haystack.includes(q);
+      });
+
+      document.getElementById('searchCount').textContent = q
+        ? `${filtered.length} sonuç`
+        : `${filtered.length} / ${state.items.length} kayıt`;
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = '';
+      document.getElementById('emptyMsg').style.display = filtered.length ? 'none' : 'block';
+
+      filtered.forEach(item => {
+        const cond = normalizeCondition(item);
+        const isLow = item.qty < item.minQty;
+        const tr = document.createElement('tr');
+        const classes = [];
+        if (isLow) classes.push('row-low');
+        if (highlightedId === item.id) classes.push('highlight-match');
+        if (classes.length) tr.className = classes.join(' ');
+
+        tr.innerHTML = `
+          <td>${item.partNo ? `<span class="part-no">${escapeHtml(item.partNo)}</span>` : '<span class="note-text">—</span>'}</td>
+          <td>
+            <strong>${escapeHtml(item.name)}</strong>
+            ${item.note ? `<div class="note-text">${escapeHtml(item.note)}</div>` : ''}
+          </td>
+          <td>
+            <span class="badge">${escapeHtml(item.category)}</span>
+            <div class="note-text">${escapeHtml(formatConditionLabel(cond))}</div>
+          </td>
+          <td>
+            <div class="qty-controls">
+              <button class="btn-outline btn-sm" onclick="changeQty(${item.id}, -1)">-</button>
+              <span class="qty-val">${item.qty}</span>
+              <button class="btn-outline btn-sm" onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+          </td>
+          <td>
+            <span class="badge ${isLow ? 'low' : 'ok'}">${isLow ? 'Kritik (' + item.minQty + ')' : 'Yeterli'}</span>
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button class="btn-outline btn-sm" onclick="editItem(${item.id})">Düzenle</button>
+            <button class="btn-danger btn-sm" onclick="deleteItem(${item.id})">Sil</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('statTypes').textContent = state.items.length;
+      document.getElementById('statTotal').textContent = state.items.reduce((s, i) => s + i.qty, 0);
+      document.getElementById('statLow').textContent = state.items.filter(i => i.qty < i.minQty).length;
+    }
+
+    async function openScanner() {
+      const modal = document.getElementById('scannerModal');
+      const statusEl = document.getElementById('scannerStatus');
+      modal.classList.add('open');
+      scanActive = true;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'Kamera API desteklenmiyor. "Fotoğraftan Oku" butonunu kullanabilirsiniz.';
+        return;
+      }
+
+      try {
+        statusEl.textContent = 'Arka kamera açılıyor...';
+        scanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        const video = document.getElementById('scannerVideo');
+        video.srcObject = scanStream;
+        await video.play();
+        statusEl.textContent = 'Barkodu veya karekodu çerçeveye hizalayın...';
+
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector({
+            formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'data_matrix']
+          });
+          const loop = async () => {
+            if (!scanActive) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes && codes.length) {
+                handleScannedCode(codes[0].rawValue);
+                return;
+              }
+            } catch (_) {}
+            scanRafId = requestAnimationFrame(loop);
+          };
+          scanRafId = requestAnimationFrame(loop);
+        } else if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+          zxingReader = new window.ZXing.BrowserMultiFormatReader();
+          zxingReader.decodeFromVideoElementContinuously(video, (result) => {
+            if (!scanActive || !result) return;
+            handleScannedCode(result.getText());
+          });
+        } else {
+          statusEl.textContent = 'Canlı tarayıcı bu cihazda desteklenmiyor. "Fotoğraftan Oku" butonunu kullanın.';
+        }
+      } catch (err) {
+        statusEl.textContent = 'Kamera açılamadı (HTTPS/izin gerekebilir). "Fotoğraftan Oku" ile deneyin.';
+      }
+    }
+
+    function handleScannedCode(rawValue) {
+      const code = String(rawValue || '').trim();
+      if (!code) return;
+
+      const autoInc = document.getElementById('scanAutoIncrement').checked;
+      const searchMode = document.getElementById('scanSearchMode').checked;
+      closeScanner();
+
+      const existing = state.items.find(i => (i.partNo || '').toLowerCase() === code.toLowerCase());
+
+      if (existing && autoInc) {
+        existing.qty += 1;
+        existing.updatedAt = new Date().toISOString();
+        highlightedId = existing.id;
+        save();
+        pushItemUpsert(existing);
+        if (searchMode) document.getElementById('search').value = code;
+        render();
+        alert(`Stokta bulundu, adet +1 artırıldı (${existing.qty}): ${existing.name}`);
+        return;
+      }
+
+      if (searchMode) {
+        document.getElementById('search').value = code;
+        highlightedId = existing ? existing.id : null;
+        render();
+        return;
+      }
+
+      document.getElementById('partNo').value = code;
+      if (existing) {
+        highlightedId = existing.id;
+        render();
+        alert(`Okutulan kod (${code}) stokta mevcut: ${existing.name}`);
+      } else {
+        document.getElementById('name').focus();
+      }
+    }
+
+    async function scanFromFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('scannerStatus');
+      statusEl.textContent = 'Fotoğraf okunuyor...';
+
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = async () => {
+        try {
+          if ('BarcodeDetector' in window) {
+            const detector = new BarcodeDetector({
+              formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'data_matrix']
+            });
+            const codes = await detector.detect(img);
+            if (codes && codes.length) {
+              URL.revokeObjectURL(url);
+              handleScannedCode(codes[0].rawValue);
+              return;
+            }
+          }
+          if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+            const reader = new window.ZXing.BrowserMultiFormatReader();
+            const res = await reader.decodeFromImageElement(img);
+            URL.revokeObjectURL(url);
+            handleScannedCode(res.getText());
+            return;
+          }
+          statusEl.textContent = 'Kod okunamadı; daha net bir etiket fotoğrafı deneyin.';
+        } catch (_) {
+          statusEl.textContent = 'Fotoğrafta barkod/karekod bulunamadı.';
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.src = url;
+      e.target.value = '';
+    }
+
+    function closeScanner() {
+      scanActive = false;
+      if (scanRafId) cancelAnimationFrame(scanRafId);
+      scanRafId = null;
+      if (zxingReader) {
+        try { zxingReader.reset(); } catch (_) {}
+        zxingReader = null;
+      }
+      if (scanStream) {
+        scanStream.getTracks().forEach(t => t.stop());
+        scanStream = null;
+      }
+      const video = document.getElementById('scannerVideo');
+      if (video) video.srcObject = null;
+      document.getElementById('scannerModal').classList.remove('open');
+    }
+
+    function exportCSV() {
+      const header = ['Parça No', 'Malzeme', 'Kategori', 'Durum / Kaynak', 'Adet', 'Kritik Sınır', 'Hastane / Kullanım Notu'];
+      const rows = state.items.map(i => [i.partNo, i.name, i.category, formatConditionLabel(normalizeCondition(i)), i.qty, i.minQty, i.note]);
+      const csv = '\uFEFF' + [header, ...rows]
+        .map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(';'))
+        .join('\n');
+      downloadBlob(csv, 'text/csv;charset=utf-8;', 'saha_arac_stok.csv');
+    }
+
+    function exportJSON() {
+      const dataToExport = memoryStateBackup || state;
+      downloadBlob(JSON.stringify(dataToExport, null, 2), 'application/json', 'saha_arac_stok_yedek.json');
+    }
+
+    function exportUpdatedHTML() {
+      const dataToEmbed = memoryStateBackup || state;
+      const htmlDoc = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const catsJson = JSON.stringify(dataToEmbed.categories, null, 2);
+      const itemsJson = JSON.stringify(dataToEmbed.items, null, 2);
+      const updated = htmlDoc
+        .replace(/const DEFAULT_CATEGORIES = \[[\s\S]*?\];/, `const DEFAULT_CATEGORIES = ${catsJson};`)
+        .replace(/const DEFAULT_ITEMS = \[[\s\S]*?\];/, `const DEFAULT_ITEMS = ${itemsJson};`);
+      downloadBlob(updated, 'text/html;charset=utf-8;', 'ARAC_STOK_supabase_guncel.html');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const mapItem = i => ({ ...i, category: normalizeCategoryName(i.category), condition: normalizeCondition(i) });
+          if (Array.isArray(data)) {
+            state.items = data.map(mapItem);
+            state.categories = [...new Set([...state.categories, ...state.items.map(i => i.category).filter(Boolean)])];
+          } else if (data && Array.isArray(data.items)) {
+            state.items = data.items.map(mapItem);
+            const rawCats = Array.isArray(data.categories) ? data.categories.map(normalizeCategoryName) : [];
+            state.categories = rawCats.length
+              ? [...new Set(rawCats)]
+              : [...new Set([...DEFAULT_CATEGORIES, ...state.items.map(i => i.category).filter(Boolean)])];
+          } else {
+            throw new Error();
+          }
+          save();
+          pushAllToCloud();
+          renderCategories();
+          render();
+          alert('Yedek başarıyla yüklendi.');
+        } catch {
+          alert('Geçersiz yedek dosyası.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function downloadBlob(content, type, filename) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    renderCategories();
+    render();
+    if (initSupabase()) {
+      pullFromCloud();
+    }
+  </script>
+</body>
+</html>
